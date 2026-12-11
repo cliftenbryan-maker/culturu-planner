@@ -19,6 +19,13 @@ Dashboard (web/)  ──►  Supabase
 - **Status per kanaal:** concept → gepland → bezig → (verwerken) → gepubliceerd of mislukt. Een post die mislukt is, kun je in het dashboard opnieuw proberen.
 - **Tokens** van de platforms staan in `channel_accounts`. Die tabel is niet leesbaar vanuit het dashboard, alleen voor de server.
 
+## Huidige installatie
+
+- Supabase-project: **culturu-planner** (`qnmxfymikxwlpwcyfihz`, Frankfurt)
+- Database, opslag, functies en planner (elke minuut) zijn al geïnstalleerd.
+- `web/config.js` is al ingevuld.
+- Nog te doen: beheerder toevoegen, dashboard online zetten, secrets voor de platforms invullen.
+
 ## Mappen
 
 | Pad | Inhoud |
@@ -27,7 +34,6 @@ Dashboard (web/)  ──►  Supabase
 | `supabase/functions/publish-due/` | De planner die publiceert |
 | `supabase/functions/connect/` | Kanalen koppelen via OAuth |
 | `supabase/functions/_shared/adapters.ts` | De koppeling per platform |
-| `supabase/setup/cron.sql` | Planner elke minuut laten draaien |
 | `web/` | Het dashboard (statische pagina) |
 
 ---
@@ -55,11 +61,8 @@ Let op: de ingebouwde e-mail van Supabase verstuurt maar een paar berichten per 
 
 ### 3. Geheimen (secrets) instellen
 
-Maak een lang willekeurig wachtwoord voor `CRON_SECRET` aan, bijvoorbeeld met `openssl rand -hex 32`.
-
 ```bash
 supabase secrets set \
-  CRON_SECRET=... \
   DASHBOARD_URL=https://jouw-dashboard-adres/ \
   META_APP_ID=... META_APP_SECRET=... \
   TIKTOK_CLIENT_KEY=... TIKTOK_CLIENT_SECRET=... \
@@ -87,7 +90,7 @@ supabase functions deploy publish-due --no-verify-jwt
 supabase functions deploy connect --no-verify-jwt
 ```
 
-Open daarna `supabase/setup/cron.sql`, vul je project-URL en dezelfde `CRON_SECRET` in, en voer het uit in de SQL Editor. Vanaf dat moment kijkt de planner elke minuut of er iets gepubliceerd moet worden.
+De planner wordt door de migratie `20261211000100_cron_planner.sql` ingesteld. Het geheim tussen pg_cron en de functie wordt automatisch gemaakt en staat alleen in Vault. Gebruik je een ander Supabase-project, pas dan de URL in die migratie aan.
 
 ### 5. Dashboard online zetten
 

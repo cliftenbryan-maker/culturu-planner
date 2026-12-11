@@ -1,17 +1,17 @@
-// Wordt elke minuut aangeroepen door pg_cron (zie supabase/setup/cron.sql).
+// Wordt elke minuut aangeroepen door pg_cron (zie migrations/20261211000100_cron_planner.sql).
 // Pakt posts die aan de beurt zijn en publiceert ze via de adapter van het kanaal.
 
-import { admin, env } from "../_shared/common.ts";
+import { admin } from "../_shared/common.ts";
 import { adapters, Job, MediaItem } from "../_shared/adapters.ts";
 
 const MAX_PER_RUN = Number(Deno.env.get("MAX_PER_RUN") ?? "3");
 const MAX_ATTEMPTS = 60; // verwerken (Instagram/TikTok) mag ca. een uur duren
 
 Deno.serve(async (req) => {
-  if (req.headers.get("x-cron-secret") !== env("CRON_SECRET")) {
-    return new Response("Niet toegestaan", { status: 401 });
-  }
   const sb = admin();
+  const secret = req.headers.get("x-cron-secret") ?? "";
+  const { data: ok } = secret ? await sb.rpc("verify_cron_secret", { secret }) : { data: false };
+  if (ok !== true) return new Response("Niet toegestaan", { status: 401 });
   const { data: targets, error } = await sb.rpc("claim_due_targets", { max_items: MAX_PER_RUN });
   if (error) return Response.json({ error: error.message }, { status: 500 });
 
@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
         throw new Error("Platform bleef te lang bezig met verwerken");
       } else {
         await sb.from("post_targets").update({ status: "verwerken", state: out.state }).eq("id", t.id);
-        if (t.status === "bezig" && !t.state?.container && !t.state?.publish_id) await log(true, "Geüpload, platform verwerkt de media");
+        if (!t.state?.container && !t.state?.publish_id) await log(true, "Geüpload, platform verwerkt de media");
         results.push({ id: t.id, channel: t.channel, status: "verwerken" });
       }
     } catch (e) {
