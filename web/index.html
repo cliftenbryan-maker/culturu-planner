@@ -73,7 +73,7 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .empty{padding:24px;text-align:center;color:var(--mute)}
 /* nav */
-nav[hidden]{display:none}
+nav[hidden],form[hidden],[hidden]{display:none!important}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav button{min-height:60px;border:0;background:none;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mute)}
 nav button[aria-current=page]{color:var(--acc);font-weight:700}
@@ -244,7 +244,7 @@ async function loadAccounts(){
 }
 async function loadTeam(){
  const {data,error}=await sb.from('team_members').select('*').order('email');
- if(error)return;team=data||[];isAdmin=team.some(t=>t.email===me&&t.role==='beheerder');
+ if(error){toast('Team laden mislukt: '+error.message);return}team=data||[];isAdmin=team.some(t=>t.email===me&&t.role==='beheerder');
  if(view==='kanalen')renderKanalen();
 }
 async function loadLog(id){
@@ -317,7 +317,8 @@ function renderKanalen(){
 }
 function show(v){view=v;for(const s of ['agenda','wachtrij','kanalen'])$('#v-'+s).hidden=s!==v;
  document.querySelectorAll('nav [data-v]').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
- if(v==='kanalen'){renderKanalen();loadAccounts();loadTeam()}window.scrollTo(0,0);try{history.replaceState(null,'',location.pathname+'#'+v)}catch(e){}}
+ if(v==='kanalen'){renderKanalen();loadAccounts();loadTeam()}
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='kanalen'){loadTeam();loadAccounts()}},{once:true});window.scrollTo(0,0);try{history.replaceState(null,'',location.pathname+'#'+v)}catch(e){}}
 
 /* ---------- editor ---------- */
 let ed=null;
