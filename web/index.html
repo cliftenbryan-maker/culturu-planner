@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Culturu planner</title>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#221f1c);--ink:light-dark(#141210,#f1ede7);--mute:light-dark(#6b655e,#a39b91);--line:light-dark(#d6d1ca,#38332e);--acc:#c8371e;--acc2:light-dark(#fbe7e2,#3a1d17);
+--fb:#1877f2;--ig:#d62976;--tt:light-dark(#111,#e9e9e9);--yt:#e02020}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--acc);color:#fff;padding:18px 16px 16px}
+header .in,main{max-width:1100px;margin:0 auto}
+header h1{margin:0;font-size:clamp(28px,6vw,40px);line-height:1.05;font-weight:700}
+header p{margin:6px 0 0;opacity:.9;font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px;max-width:560px}
+.stat{background:rgba(0,0,0,.18);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.2}
+.stat b{font-size:22px;display:block;line-height:1.1}
+main{padding:16px}
+section[hidden]{display:none}
+h2{font-size:22px;margin:4px 0 12px;line-height:1.15}
+.panel{background:var(--panel);border-radius:14px;padding:14px;border:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:500}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.s{min-height:36px;padding:0 12px;font-size:14px}
+.btn.g{background:none;border-color:transparent;color:var(--mute)}
+input[type=text],input[type=search],input[type=datetime-local],textarea,select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 12px;font-size:16px}
+textarea{min-height:96px;resize:vertical}
+label.f{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+.small{font-size:13px;color:var(--mute)}
+/* calendar */
+.calhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.calhead b{font-size:20px;text-transform:capitalize}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .dn{font-size:12px;color:var(--mute);text-align:center;padding:2px 0}
+.day{min-height:64px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:4px;text-align:left;display:flex;flex-direction:column;gap:3px}
+.day.out{opacity:.4}
+.day.today .n{background:var(--acc);color:#fff;border-radius:99px;padding:0 6px}
+.day.sel{outline:2px solid var(--ink)}
+.day .n{font-size:13px;font-weight:700;align-self:flex-start}
+.dots{display:flex;flex-wrap:wrap;gap:3px}
+.dot{width:8px;height:8px;border-radius:99px}
+.dot.done{opacity:.35}
+@media(min-width:700px){.day{min-height:96px}.dot{width:10px;height:10px}}
+.c-facebook{background:var(--fb)}.c-instagram{background:var(--ig)}.c-tiktok{background:var(--tt)}.c-youtube{background:var(--yt)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:10px}
+.legend span{display:flex;align-items:center;gap:5px}
+.grid2{display:grid;gap:14px}
+@media(min-width:900px){.grid2{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+/* items */
+.items{display:flex;flex-direction:column;gap:8px}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;width:100%}
+.item .t{font-weight:700;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .m{font-size:13px;color:var(--mute)}
+.thumb{width:48px;height:48px;border-radius:8px;background:var(--acc2);object-fit:cover;display:grid;place-items:center;font-size:12px;color:var(--mute);overflow:hidden}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.st-concept{color:var(--mute)}
+.st-gepland{border-color:var(--acc);color:var(--acc)}
+.st-gepubliceerd{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.st-mislukt{background:#b00020;color:#fff;border-color:#b00020}
+.st-bezig{border-style:dashed}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px}
+.tabs button{flex:none;min-height:36px;border-radius:99px;border:1px solid var(--line);background:var(--panel);padding:0 14px;font-size:14px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.empty{padding:24px;text-align:center;color:var(--mute)}
+/* nav */
+nav[hidden]{display:none}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{min-height:60px;border:0;background:none;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mute)}
+nav button[aria-current=page]{color:var(--acc);font-weight:700}
+nav svg{width:22px;height:22px}
+nav .new{color:var(--acc)}
+/* editor sheet */
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheet .box{background:var(--bg);width:100%;max-width:760px;max-height:94vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+@media(min-width:800px){.sheet{align-items:center}.sheet .box{border-radius:16px}}
+.sheet .top{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-16px;background:var(--bg);padding:8px 0;z-index:1}
+.ch{border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-top:10px;overflow:hidden}
+.ch>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:52px;cursor:pointer}
+.ch>summary::-webkit-details-marker{display:none}
+.ch .bar{width:6px;align-self:stretch;border-radius:4px}
+.ch .body{padding:0 12px 12px}
+.sw{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:14px}
+.sw input{width:22px;height:22px;accent-color:var(--acc)}
+.media{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.media .mi{position:relative;width:84px;height:84px;border-radius:10px;overflow:hidden;background:var(--acc2)}
+.media img,.media video{width:100%;height:100%;object-fit:cover}
+.media .x{position:absolute;top:2px;right:2px;width:28px;height:28px;border-radius:99px;border:0;background:rgba(0,0,0,.6);color:#fff}
+.media .kind{position:absolute;left:4px;bottom:4px;font-size:11px;background:rgba(0,0,0,.6);color:#fff;padding:0 5px;border-radius:4px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--mute);display:block;cursor:pointer}
+.drop input{display:none}
+.warn{color:#b00020;font-size:14px;margin-top:6px}
+.count{float:right;font-size:12px;color:var(--mute)}
+.log{font-size:13px;color:var(--mute);margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;display:flex;gap:12px;align-items:center;z-index:20;max-width:92vw}
+.toast[hidden]{display:none}
+.toast button{background:none;border:0;color:var(--acc);font-weight:700;min-height:36px}
+.kan{display:grid;gap:10px}
+@media(min-width:700px){.kan{grid-template-columns:1fr 1fr}}
+.kan .panel h3{margin:0 0 4px;display:flex;align-items:center;gap:8px;font-size:18px}
+.kan ul{margin:6px 0 0;padding-left:18px;font-size:14px}
+.badge{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--acc2);color:var(--acc);font-weight:700}
+.ok{color:#1a7f37;font-size:14px}
+.preview{white-space:pre-wrap;font-size:14px;margin:0}
+</style>
+</head>
+<body>
+<header><div class="in">
+<h1>Culturu planner</h1>
+<p>Posts klaarzetten voor Facebook, Instagram, TikTok en YouTube.</p>
+<div class="stats" id="stats"></div>
+</div></header>
+
+<div id="login" class="panel" style="max-width:420px;margin:24px auto" hidden>
+<h2>Inloggen</h2>
+<p class="small" style="margin-top:-6px">Je ontvangt een inloglink per e-mail.</p>
+<form id="loginform"><label class="f" for="email">E-mailadres</label><input type="text" inputmode="email" autocomplete="email" id="email" required>
+<button class="btn p" style="margin-top:12px;width:100%">Stuur inloglink</button></form>
+<p class="small" id="loginmsg"></p>
+</div>
+<main id="app" hidden>
+<section id="v-agenda">
+<div class="grid2">
+<div class="panel">
+<div class="calhead"><button class="btn s" id="prev" aria-label="Vorige maand">‹</button><b id="mlabel"></b><button class="btn s" id="next" aria-label="Volgende maand">›</button></div>
+<div class="cal" id="cal"></div>
+<div class="legend"><span><i class="dot c-facebook"></i>Facebook</span><span><i class="dot c-instagram"></i>Instagram</span><span><i class="dot c-tiktok"></i>TikTok</span><span><i class="dot c-youtube"></i>YouTube</span><span><i class="dot done" style="background:var(--mute)"></i>gepubliceerd</span></div>
+</div>
+<div>
+<div class="row" style="justify-content:space-between"><h2 id="daylabel">Vandaag</h2><button class="btn s p" id="addday">+ Post op deze dag</button></div>
+<div class="items" id="daylist"></div>
+</div>
+</div>
+</section>
+
+<section id="v-wachtrij" hidden>
+<h2>Wachtrij</h2>
+<input type="search" id="q" placeholder="Zoek in titel of tekst" aria-label="Zoeken" style="margin-bottom:10px">
+<div class="tabs" id="filters"></div>
+<div class="items" id="queue"></div>
+</section>
+
+<section id="v-kanalen" hidden>
+<h2>Kanalen</h2>
+<p class="small" style="margin-top:-6px">Koppel elk kanaal één keer. Daarna publiceert de server automatisch op het geplande tijdstip.</p>
+<div class="kan" id="kanalen"></div>
+<h2 style="margin-top:20px">Team</h2>
+<div class="panel">
+<p class="small" style="margin:0 0 8px">Teamleden kunnen posts maken, inplannen en publiceren. Beheerders kunnen ook mensen toevoegen en kanalen koppelen.</p>
+<div class="items" id="team"></div>
+<form id="teamform" class="row" style="margin-top:10px" hidden>
+<input type="text" inputmode="email" id="t-email" placeholder="e-mailadres" aria-label="E-mailadres nieuw teamlid" style="flex:2 1 200px">
+<select id="t-role" aria-label="Rol" style="flex:1 1 120px"><option value="lid">Lid</option><option value="beheerder">Beheerder</option></select>
+<button class="btn p" style="flex:1 1 100px">Toevoegen</button>
+</form>
+<p class="small" id="t-msg" style="margin:6px 0 0"></p>
+</div>
+<div class="panel" style="margin-top:12px"><div class="row" style="justify-content:space-between"><span class="small" id="who"></span><button class="btn s" id="logout">Uitloggen</button></div></div>
+</section>
+</main>
+
+<nav aria-label="Weergaven" id="nav" hidden>
+<button data-v="agenda" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</button>
+<button data-v="wachtrij"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Wachtrij</button>
+<button class="new" id="navnew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Nieuwe post</button>
+<button data-v="kanalen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-4M8.2 13l7.6 4"/></svg>Kanalen</button>
+</nav>
+
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="edtitle">
+<div class="box">
+<div class="top"><h2 id="edtitle" style="margin:0">Nieuwe post</h2><button class="btn g" id="close" aria-label="Sluiten">Sluiten</button></div>
+<label class="f" for="e-title">Interne titel</label>
+<input type="text" id="e-title" placeholder="Bijv. Aankondiging aflevering 3">
+<label class="f" for="e-text">Basistekst <span class="count" id="e-count"></span></label>
+<textarea id="e-text" placeholder="Deze tekst gebruiken alle kanalen, tenzij je per kanaal een eigen tekst invult."></textarea>
+<label class="f">Foto's en video's</label>
+<label class="drop" id="drop"><input type="file" id="e-file" accept="image/*,video/*" multiple>Tik om foto's of video's te kiezen</label>
+<div class="media" id="e-media"></div>
+<p class="small" id="e-upl"></p>
+<label class="f" for="e-time">Standaard tijdstip</label>
+<div class="row"><input type="datetime-local" id="e-time" style="flex:1"><button class="btn s" id="e-apply" type="button">Voor alle kanalen</button></div>
+<div id="e-ch"></div>
+<div id="e-warn"></div>
+<div class="row" style="margin-top:16px;justify-content:space-between">
+<button class="btn g" id="e-del" type="button">Verwijderen</button>
+<div class="row"><button class="btn" id="e-save" type="button">Opslaan als concept</button><button class="btn p" id="e-plan" type="button">Inplannen</button></div>
+</div>
+<div class="log" id="e-log"></div>
+</div>
+</div>
+
+<div class="toast" id="toast" hidden><span id="tmsg"></span><button id="tundo" hidden>Ongedaan maken</button></div>
+
+
+<script>
+{
+const CH=[
+ {k:'facebook',n:'Facebook',lim:63206,needs:null,prov:'meta'},
+ {k:'instagram',n:'Instagram',lim:2200,needs:'media',prov:'meta'},
+ {k:'tiktok',n:'TikTok',lim:2200,needs:'video',prov:'tiktok'},
+ {k:'youtube',n:'YouTube',lim:5000,needs:'video',prov:'youtube'}
+];
+const CHK=CH.map(c=>c.k);
+const ST={concept:'Concept',gepland:'Gepland',bezig:'Bezig',verwerken:'Verwerken',gepubliceerd:'Gepubliceerd',mislukt:'Mislukt'};
+const LOCKED=['bezig','verwerken','gepubliceerd'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const toLocalInput=iso=>{if(!iso)return'';const d=new Date(iso);return dkey(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
+const fromLocalInput=v=>v?new Date(v).toISOString():'';
+const fmtT=iso=>iso?new Date(iso).toLocaleString('nl-NL',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'geen tijd';
+const fmtH=iso=>iso?new Date(iso).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}):'';
+const safeUrl=u=>/^https:\/\//.test(u||'')?u:'';
+
+const cfg=window.CULTURU_CONFIG||{};
+if(!cfg.supabaseUrl||!window.supabase){document.body.innerHTML='<p style="padding:24px">Vul eerst web/config.js in (zie README).</p>';throw new Error('config')}
+const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+
+/* ---------- gegevens ---------- */
+let posts=new Map(), accounts=[], team=[], me='', isAdmin=false;
+function fromRow(r){
+ const c={};for(const k of CHK)c[k]={on:false,text:'',time:'',status:'concept',ytTitle:''};
+ for(const t of r.post_targets||[])c[t.channel]={on:t.enabled,text:t.body_override||'',time:t.scheduled_at||'',status:t.status,ytTitle:t.yt_title||'',remoteUrl:t.remote_url,remoteId:t.remote_id,error:t.error,publishedAt:t.published_at,saved:true};
+ return{id:r.id,title:r.title,text:r.body,media:r.media||[],channels:c,created:r.created_at,by:r.created_by_email||''};
+}
+async function load(){
+ const {data,error}=await sb.from('posts').select('*, post_targets(*)').order('created_at');
+ if(error){toast('Laden mislukt: '+error.message);return}
+ posts=new Map(data.map(r=>[r.id,fromRow(r)]));render();
+}
+async function loadAccounts(){
+ const {data}=await sb.rpc('channel_status');accounts=data||[];if(view==='kanalen')renderKanalen();
+}
+async function loadTeam(){
+ const {data,error}=await sb.from('team_members').select('*').order('email');
+ if(error)return;team=data||[];isAdmin=team.some(t=>t.email===me&&t.role==='beheerder');
+ if(view==='kanalen')renderKanalen();
+}
+async function loadLog(id){
+ const {data}=await sb.from('publish_log').select('*').eq('post_id',id).order('at',{ascending:false}).limit(30);
+ return data||[];
+}
+async function savePost(p){
+ const {error}=await sb.from('posts').upsert({id:p.id,title:p.title,body:p.text,media:p.media});
+ if(error)throw error;
+ const rows=CHK.filter(k=>!LOCKED.includes(p.channels[k].status)&&(p.channels[k].on||p.channels[k].saved)).map(k=>{const c=p.channels[k];
+  return{post_id:p.id,channel:k,enabled:c.on,body_override:c.text||'',yt_title:c.ytTitle||'',scheduled_at:c.time||null,status:c.status==='gepland'?'gepland':'concept',error:null}});
+ if(rows.length){const {error:e2}=await sb.from('post_targets').upsert(rows,{onConflict:'post_id,channel'});if(e2)throw e2}
+}
+let reloadT;const reloadSoon=()=>{clearTimeout(reloadT);reloadT=setTimeout(load,400)};
+
+/* ---------- helpers ---------- */
+const textFor=(p,k)=>(p.channels[k].text||'').trim()||p.text||'';
+function entries(){const out=[];for(const p of posts.values())for(const k of CHK){const c=p.channels[k];if(c&&c.on)out.push({p,k,c})}return out}
+const mediaUrl=m=>sb.storage.from('media').getPublicUrl(m.path).data.publicUrl;
+function thumbHtml(p){const m=(p.media||[])[0];if(!m)return'<div class="thumb">tekst</div>';const u=mediaUrl(m);
+ return m.type==='video'?'<video class="thumb" src="'+esc(u)+'" muted preload="metadata"></video>':'<img class="thumb" alt="" src="'+esc(u)+'">'}
+function overall(p){const s=CHK.filter(k=>p.channels[k].on).map(k=>p.channels[k].status);
+ if(!s.length)return'concept';if(s.includes('mislukt'))return'mislukt';if(s.every(x=>x==='gepubliceerd'))return'gepubliceerd';if(s.some(x=>['gepland','bezig','verwerken'].includes(x)))return'gepland';return'concept'}
+function firstTime(p){const t=CHK.map(k=>p.channels[k]).filter(c=>c.on&&c.time).map(c=>c.time).sort();return t[0]||''}
+
+/* ---------- weergaven ---------- */
+let view='agenda', month=new Date(), selDay=dkey(new Date()), filter='alle';
+month.setDate(1);
+function render(){renderStats();renderCal();renderDay();renderQueue()}
+function renderStats(){
+ const e=entries(),wk=Date.now()+7*864e5;
+ const g=e.filter(x=>x.c.status==='gepland').length,w=e.filter(x=>x.c.status==='gepland'&&new Date(x.c.time)<=wk).length,
+ pub=e.filter(x=>x.c.status==='gepubliceerd').length,fail=e.filter(x=>x.c.status==='mislukt').length;
+ $('#stats').innerHTML=[[g,'gepland'],[w,'deze week'],[pub,'gepubliceerd'],[fail,'mislukt']].map(([n,l])=>'<div class="stat"><b>'+n+'</b>'+l+'</div>').join('');
+}
+function renderCal(){
+ const y=month.getFullYear(),m=month.getMonth();
+ $('#mlabel').textContent=month.toLocaleDateString('nl-NL',{month:'long',year:'numeric'});
+ const first=new Date(y,m,1),start=new Date(y,m,1-((first.getDay()+6)%7));
+ const by={};for(const x of entries()){if(!x.c.time)continue;const d=dkey(new Date(x.c.time));(by[d]=by[d]||[]).push(x)}
+ const today=dkey(new Date());let h=['ma','di','wo','do','vr','za','zo'].map(d=>'<div class="dn">'+d+'</div>').join('');
+ for(let i=0;i<42;i++){const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),k=dkey(d),list=(by[k]||[]).sort((a,b)=>a.c.time.localeCompare(b.c.time));
+  if(i===35&&d.getMonth()!==m)break;
+  h+='<button class="day'+(d.getMonth()!==m?' out':'')+(k===today?' today':'')+(k===selDay?' sel':'')+'" data-d="'+k+'" aria-label="'+d.toLocaleDateString('nl-NL',{day:'numeric',month:'long'})+', '+list.length+' posts"><span class="n">'+d.getDate()+'</span><span class="dots">'+list.slice(0,8).map(x=>'<i class="dot c-'+x.k+(x.c.status==='gepubliceerd'?' done':'')+'"></i>').join('')+'</span></button>'}
+ $('#cal').innerHTML=h;
+}
+function chips(p){return CHK.filter(k=>p.channels[k].on).map(k=>'<span class="chip st-'+p.channels[k].status+'"><i class="dot c-'+k+'"></i>'+CH.find(c=>c.k===k).n+'</span>').join(' ')}
+function renderDay(){
+ const today=dkey(new Date()),d=new Date(selDay+'T12:00');
+ $('#daylabel').textContent=selDay===today?'Vandaag':d.toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long'});
+ const list=entries().filter(x=>x.c.time&&dkey(new Date(x.c.time))===selDay).sort((a,b)=>a.c.time.localeCompare(b.c.time));
+ $('#daylist').innerHTML=list.length?list.map(({p,k,c})=>'<button class="item" data-id="'+esc(p.id)+'">'+thumbHtml(p)+'<div><div class="t">'+esc(p.title||'Zonder titel')+'</div><div class="m">'+fmtH(c.time)+' · '+esc(textFor(p,k).slice(0,60))+'</div></div><span class="chip st-'+c.status+'"><i class="dot c-'+k+'"></i>'+ST[c.status]+'</span></button>').join(''):'<div class="empty panel">Niets gepland op deze dag.</div>';
+}
+function renderQueue(){
+ const f=['alle','concept','gepland','gepubliceerd','mislukt'];
+ $('#filters').innerHTML=f.map(x=>'<button data-f="'+x+'" aria-pressed="'+(x===filter)+'">'+(x==='alle'?'Alle':ST[x])+'</button>').join('');
+ const q=$('#q').value.trim().toLowerCase();
+ let list=[...posts.values()].filter(p=>filter==='alle'||overall(p)===filter||CHK.some(k=>p.channels[k].on&&p.channels[k].status===filter));
+ if(q)list=list.filter(p=>(p.title+' '+p.text+' '+CHK.map(k=>p.channels[k].text).join(' ')).toLowerCase().includes(q));
+ list.sort((a,b)=>(firstTime(a)||'9').localeCompare(firstTime(b)||'9'));
+ $('#queue').innerHTML=list.length?list.map(p=>'<button class="item" data-id="'+esc(p.id)+'">'+thumbHtml(p)+'<div><div class="t">'+esc(p.title||'Zonder titel')+'</div><div class="m">'+fmtT(firstTime(p))+'</div><div class="row" style="margin-top:4px;gap:4px">'+chips(p)+'</div></div><span class="chip st-'+overall(p)+'">'+ST[overall(p)]+'</span></button>').join(''):'<div class="empty panel">'+(posts.size?'Geen posts in deze selectie.':'Nog geen posts. Tik op Nieuwe post om te beginnen.')+'</div>';
+}
+function renderKanalen(){
+ $('#kanalen').innerHTML=CH.map(c=>{const a=accounts.find(x=>x.channel===c.k);
+  return'<div class="panel"><h3><i class="dot c-'+c.k+'" style="width:14px;height:14px"></i>'+c.n+'<span class="badge">'+(a?'Gekoppeld':'Niet gekoppeld')+'</span></h3><div class="small">'+(a?esc(a.account_name||'')+' · bijgewerkt '+fmtT(a.updated_at):'Nog geen account gekoppeld')+(c.needs==='media'?' · foto of video verplicht':c.needs==='video'?' · video verplicht':'')+'</div>'+
+  (c.k==='instagram'?'<p class="small" style="margin:8px 0 0">Wordt samen met Facebook gekoppeld.</p>':!isAdmin?'':'<button class="btn s" style="margin-top:10px" data-connect="'+c.prov+'">'+(a?'Opnieuw koppelen':'Koppelen')+'</button>')+'</div>'}).join('');
+ $('#team').innerHTML=team.map(t=>'<div class="item" style="grid-template-columns:minmax(0,1fr) auto auto"><div><div class="t">'+esc(t.email)+(t.email===me?' (jij)':'')+'</div><div class="m">'+(t.role==='beheerder'?'Beheerder':'Lid')+'</div></div>'+
+  (isAdmin&&t.email!==me?'<button class="btn s" data-role="'+esc(t.email)+'">'+(t.role==='beheerder'?'Maak lid':'Maak beheerder')+'</button><button class="btn s g" data-rm="'+esc(t.email)+'" aria-label="Verwijder '+esc(t.email)+'">Verwijder</button>':'<span></span><span></span>')+'</div>').join('');
+ $('#teamform').hidden=!isAdmin;
+}
+function show(v){view=v;for(const s of ['agenda','wachtrij','kanalen'])$('#v-'+s).hidden=s!==v;
+ document.querySelectorAll('nav [data-v]').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+ if(v==='kanalen'){renderKanalen();loadAccounts();loadTeam()}window.scrollTo(0,0);try{history.replaceState(null,'',location.pathname+'#'+v)}catch(e){}}
+
+/* ---------- editor ---------- */
+let ed=null;
+function blank(time){const c={};for(const k of CHK)c[k]={on:k==='facebook'||k==='instagram',text:'',time:time||'',status:'concept',ytTitle:''};
+ return{id:crypto.randomUUID(),title:'',text:'',media:[],channels:c}}
+function defTime(day){const d=day?new Date(day+'T19:00'):new Date(Date.now()+36e5);if(!day)d.setMinutes(0,0,0);return d.toISOString()}
+async function openEd(p){
+ ed=structuredClone(p);const isNew=!posts.has(p.id);
+ $('#edtitle').textContent=isNew?'Nieuwe post':'Post bewerken';
+ $('#e-title').value=ed.title;$('#e-text').value=ed.text;
+ $('#e-time').value=toLocalInput(firstTime(ed)||'');$('#e-del').hidden=isNew;
+ $('#e-warn').innerHTML='';$('#e-upl').textContent='';$('#e-log').textContent=ed.by?'Gemaakt door '+ed.by:'';
+ drawMedia();drawCh();count();
+ $('#sheet').hidden=false;document.body.style.overflow='hidden';
+ if(!isNew){const l=await loadLog(p.id);if(ed&&ed.id===p.id)$('#e-log').innerHTML=(ed.by?esc('Gemaakt door '+ed.by)+'<br>':'')+l.map(x=>esc(fmtT(x.at)+' · '+(CH.find(c=>c.k===x.channel)?.n||'')+' · '+x.message)).join('<br>')}
+}
+function closeEd(){$('#sheet').hidden=true;document.body.style.overflow='';ed=null}
+function count(){$('#e-count').textContent=$('#e-text').value.length+' tekens'}
+function drawMedia(){
+ $('#e-media').innerHTML=ed.media.map((m,i)=>{const u=mediaUrl(m);return'<div class="mi">'+(m.type==='video'?'<video src="'+esc(u)+'" muted preload="metadata"></video>':'<img alt="" src="'+esc(u)+'">')+'<span class="kind">'+(m.type==='video'?'video':'foto')+'</span><button class="x" data-i="'+i+'" aria-label="Verwijder">×</button></div>'}).join('');
+}
+function preview(k,s){return((k==='youtube'&&s.ytTitle)?s.ytTitle+'\n\n':'')+((s.text||'').trim()||ed.text||'(geen tekst)')}
+function drawCh(){
+ $('#e-ch').innerHTML=CH.map(c=>{const s=ed.channels[c.k],lock=LOCKED.includes(s.status),url=safeUrl(s.remoteUrl);
+  return'<details class="ch" data-k="'+c.k+'"'+(s.on?' open':'')+'><summary><span class="bar c-'+c.k+'"></span><b>'+c.n+'</b><span class="chip st-'+s.status+'">'+ST[s.status]+'</span><label class="sw" onclick="event.stopPropagation()"><input type="checkbox" data-f="on"'+(s.on?' checked':'')+(lock?' disabled':'')+' aria-label="'+c.n+' aan"></label></summary><div class="body">'+
+  (c.k==='youtube'?'<label class="f">Videotitel (max. 100)</label><input type="text" data-f="ytTitle" maxlength="100" value="'+esc(s.ytTitle)+'"'+(lock?' disabled':'')+'>':'')+
+  '<label class="f">Eigen tekst voor '+c.n+' <span class="count">max. '+c.lim.toLocaleString('nl-NL')+'</span></label><textarea data-f="text" placeholder="Leeg = basistekst"'+(lock?' disabled':'')+'>'+esc(s.text)+'</textarea>'+
+  '<label class="f">Tijdstip</label><input type="datetime-local" data-f="time" value="'+toLocalInput(s.time)+'"'+(lock?' disabled':'')+'>'+
+  (s.status==='gepubliceerd'?'<p class="ok">Gepubliceerd '+fmtT(s.publishedAt)+(url?' · <a href="'+esc(url)+'" target="_blank" rel="noopener">bekijk</a>':'')+'</p>':'')+
+  (s.status==='verwerken'||s.status==='bezig'?'<p class="small">Het platform verwerkt deze post nog.</p>':'')+
+  (s.status==='mislukt'?'<p class="warn">'+esc(s.error)+'</p>':'')+
+  (s.on&&!lock?'<div class="row" style="margin-top:8px"><button class="btn s" type="button" data-now="'+c.k+'">'+(s.status==='mislukt'?'Opnieuw proberen':'Nu publiceren')+'</button>'+(s.status==='gepland'?'<button class="btn s g" type="button" data-unplan="'+c.k+'">Terug naar concept</button>':'')+'</div>':'')+
+  '<p class="small" style="margin:8px 0 0">Voorbeeld:</p><p class="preview">'+esc(preview(c.k,s))+'</p></div></details>'}).join('');
+}
+function readEd(){
+ ed.title=$('#e-title').value.trim();ed.text=$('#e-text').value;
+ document.querySelectorAll('#e-ch .ch').forEach(d=>{const s=ed.channels[d.dataset.k];
+  d.querySelectorAll('[data-f]').forEach(i=>{const f=i.dataset.f;if(i.disabled)return;if(f==='on')s.on=i.checked;else if(f==='time')s.time=fromLocalInput(i.value);else s[f]=i.value})});
+}
+function validate(plan,only){
+ const w=[],hasImg=ed.media.some(m=>m.type==='image'),hasVid=ed.media.some(m=>m.type==='video');
+ if(!CHK.some(k=>ed.channels[k].on))w.push('Kies minstens één kanaal.');
+ for(const c of CH){const s=ed.channels[c.k];if(!s.on||LOCKED.includes(s.status))continue;if(only&&c.k!==only)continue;const t=textFor(ed,c.k);
+  if(t.length>c.lim)w.push(c.n+': tekst is '+t.length+' tekens, maximaal '+c.lim+'.');
+  if(!plan)continue;
+  if(!s.time&&!only)w.push(c.n+': kies een tijdstip.');
+  if(c.needs==='media'&&!hasImg&&!hasVid)w.push(c.n+': voeg een foto of video toe.');
+  if(c.needs==='video'&&!hasVid)w.push(c.n+': voeg een video toe.');
+  if(c.k==='youtube'&&!s.ytTitle.trim())w.push('YouTube: vul een videotitel in.');
+  if(c.k==='facebook'&&!t.trim()&&!ed.media.length)w.push('Facebook: voeg tekst of media toe.');
+  if(c.k==='instagram'&&ed.media.length>10)w.push('Instagram: maximaal 10 foto\'s of video\'s.');
+ }
+ $('#e-warn').innerHTML=w.map(x=>'<p class="warn">'+esc(x)+'</p>').join('');
+ return !w.length;
+}
+let busy=false;
+async function commit(p,msg){
+ if(busy)return;busy=true;
+ try{await savePost(p);closeEd();toast(msg);await load();const t=firstTime(p);if(t){selDay=dkey(new Date(t));month=new Date(new Date(t).getFullYear(),new Date(t).getMonth(),1);render()}}
+ catch(e){$('#e-warn').innerHTML='<p class="warn">Opslaan mislukt: '+esc(e.message||e)+'</p>'}
+ finally{busy=false}
+}
+function saveEd(plan){
+ readEd();if(!validate(plan))return;
+ for(const k of CHK){const s=ed.channels[k];if(!s.on||LOCKED.includes(s.status))continue;s.status=plan?'gepland':'concept'}
+ if(!ed.title)ed.title=(ed.text||'Post').split('\n')[0].slice(0,50);
+ commit(ed,plan?'Ingepland':'Opgeslagen als concept');
+}
+async function addFiles(files){
+ for(const f of files){const type=f.type.startsWith('video')?'video':f.type.startsWith('image')?'image':null;if(!type){toast('Alleen foto of video');continue}
+  const ext=(f.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const path=ed.id+'/'+crypto.randomUUID()+'.'+ext;
+  $('#e-upl').textContent='Bezig met uploaden van '+f.name+'…';
+  const {error}=await sb.storage.from('media').upload(path,f,{contentType:f.type,upsert:false});
+  if(error){$('#e-upl').textContent='Upload mislukt: '+error.message;continue}
+  $('#e-upl').textContent='';if(ed){ed.media.push({path,type,mime:f.type,name:f.name});drawMedia()}
+ }
+}
+
+/* ---------- toast ---------- */
+let tt,undoFn=null;
+function toast(msg,undo){$('#tmsg').textContent=msg;undoFn=undo||null;$('#tundo').hidden=!undo;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('#toast').hidden=true;undoFn=null},undo?6000:4000)}
+
+/* ---------- events ---------- */
+document.querySelectorAll('nav [data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
+$('#navnew').onclick=()=>openEd(blank(defTime()));
+$('#addday').onclick=()=>openEd(blank(defTime(selDay)));
+$('#prev').onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);renderCal()};
+$('#next').onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()+1,1);renderCal()};
+$('#cal').onclick=e=>{const b=e.target.closest('.day');if(!b)return;selDay=b.dataset.d;renderCal();renderDay()};
+const openItem=e=>{const b=e.target.closest('.item');if(b&&posts.has(b.dataset.id))openEd(posts.get(b.dataset.id))};
+$('#daylist').onclick=openItem;$('#queue').onclick=openItem;
+$('#filters').onclick=e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;renderQueue()}};
+$('#q').oninput=renderQueue;
+$('#close').onclick=closeEd;
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')closeEd()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeEd()});
+$('#e-text').oninput=()=>{count();readEd();document.querySelectorAll('#e-ch .ch').forEach(d=>{d.querySelector('.preview').textContent=preview(d.dataset.k,ed.channels[d.dataset.k])})};
+$('#e-file').onchange=e=>{readEd();addFiles([...e.target.files]);e.target.value=''};
+$('#drop').ondragover=e=>e.preventDefault();
+$('#drop').ondrop=e=>{e.preventDefault();readEd();addFiles([...e.dataTransfer.files])};
+$('#e-media').onclick=e=>{const b=e.target.closest('.x');if(b){ed.media.splice(+b.dataset.i,1);drawMedia()}};
+$('#e-apply').onclick=()=>{readEd();const t=fromLocalInput($('#e-time').value);if(!t)return;for(const k of CHK){const s=ed.channels[k];if(!LOCKED.includes(s.status))s.time=t}drawCh()};
+$('#e-ch').addEventListener('change',e=>{if(e.target.dataset.f==='on'){readEd();drawCh()}});
+$('#e-ch').addEventListener('input',e=>{const f=e.target.dataset.f;if(f==='text'||f==='ytTitle'){readEd();const d=e.target.closest('.ch');d.querySelector('.preview').textContent=preview(d.dataset.k,ed.channels[d.dataset.k])}});
+$('#e-ch').addEventListener('click',e=>{const n=e.target.closest('[data-now]'),u=e.target.closest('[data-unplan]');
+ if(n){readEd();const k=n.dataset.now;if(!validate(true,k))return;const s=ed.channels[k];s.status='gepland';s.time=new Date().toISOString();
+  for(const x of CHK){if(x!==k&&ed.channels[x].status==='gepland'&&!ed.channels[x].saved)ed.channels[x].status='concept'}
+  commit(ed,CH.find(c=>c.k===k).n+': wordt binnen een minuut gepubliceerd')}
+ if(u){readEd();ed.channels[u.dataset.unplan].status='concept';drawCh()}});
+$('#e-save').onclick=()=>saveEd(false);
+$('#e-plan').onclick=()=>saveEd(true);
+$('#e-del').onclick=async()=>{const p=posts.get(ed.id);if(!p)return;
+ if(CHK.some(k=>['bezig','verwerken'].includes(p.channels[k].status))){toast('Wacht tot het publiceren klaar is');return}
+ closeEd();const {error}=await sb.from('posts').delete().eq('id',p.id);if(error){toast('Verwijderen mislukt: '+error.message);return}
+ posts.delete(p.id);render();toast('Post verwijderd',async()=>{const q=structuredClone(p);for(const k of CHK)if(q.channels[k].status!=='gepubliceerd')q.channels[k].saved=true;try{await savePost(q);load()}catch(e){toast('Terugzetten mislukt')}})};
+$('#tundo').onclick=()=>{if(undoFn)undoFn();undoFn=null;$('#toast').hidden=true};
+$('#kanalen').onclick=async e=>{const b=e.target.closest('[data-connect]');if(!b)return;b.disabled=true;
+ const {data,error}=await sb.functions.invoke('connect',{body:{provider:b.dataset.connect}});
+ b.disabled=false;if(error||!data?.url){toast('Koppelen lukt niet: '+(data?.error||error?.message||'onbekende fout'));return}
+ location.href=data.url};
+$('#teamform').onsubmit=async e=>{e.preventDefault();const email=$('#t-email').value.trim().toLowerCase();
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){$('#t-msg').textContent='Vul een geldig e-mailadres in.';return}
+ const {error}=await sb.from('team_members').insert({email,role:$('#t-role').value});
+ $('#t-msg').textContent=error?(error.code==='23505'?'Staat al in het team.':'Mislukt: '+error.message):email+' is toegevoegd. Diegene kan nu inloggen op dit adres met een inloglink.';
+ if(!error){$('#t-email').value='';loadTeam()}};
+$('#team').onclick=async e=>{const r=e.target.closest('[data-rm]'),ro=e.target.closest('[data-role]');
+ if(r){const email=r.dataset.rm,old=team.find(t=>t.email===email);const {error}=await sb.from('team_members').delete().eq('email',email);
+  if(error){toast('Verwijderen mislukt: '+error.message);return}loadTeam();toast(email+' verwijderd',async()=>{await sb.from('team_members').insert({email,role:old.role});loadTeam()})}
+ if(ro){const email=ro.dataset.role,t=team.find(x=>x.email===email);const {error}=await sb.from('team_members').upsert({email,role:t.role==='beheerder'?'lid':'beheerder'},{onConflict:'email'});
+  if(error)toast('Wijzigen mislukt: '+error.message);loadTeam()}};
+$('#logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
+$('#loginform').onsubmit=async e=>{e.preventDefault();const email=$('#email').value.trim().toLowerCase();
+ const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}});
+ $('#loginmsg').textContent=error?'Mislukt: '+error.message:'Kijk in je mail voor de inloglink.'};
+
+/* ---------- start ---------- */
+const qs=new URLSearchParams(location.search);
+if(qs.get('gekoppeld'))setTimeout(()=>toast('Gekoppeld: '+qs.get('gekoppeld')),300);
+if(qs.get('koppelfout'))setTimeout(()=>toast('Koppelen mislukt: '+qs.get('koppelfout')),300);
+if(qs.has('gekoppeld')||qs.has('koppelfout'))history.replaceState(null,'',location.pathname+location.hash);
+
+let started=false;
+async function start(session){
+ const on=!!session;$('#login').hidden=on;$('#app').hidden=!on;$('#nav').hidden=!on;
+ if(!on||started)return;started=true;
+ me=(session.user.email||'').toLowerCase();$('#who').textContent='Ingelogd als '+me;
+ const v=(location.hash||'').slice(1);show(['agenda','wachtrij','kanalen'].includes(v)?v:'agenda');
+ await load();loadAccounts();await loadTeam();
+ if(!team.some(t=>t.email===me))toast('Je account staat nog niet in de teamlijst; vraag de beheerder om je toe te voegen');
+ sb.channel('planner').on('postgres_changes',{event:'*',schema:'public',table:'post_targets'},reloadSoon)
+  .on('postgres_changes',{event:'*',schema:'public',table:'posts'},reloadSoon).subscribe();
+ setInterval(load,60000);
+}
+sb.auth.onAuthStateChange((_e,session)=>start(session));
+sb.auth.getSession().then(({data})=>start(data.session));
+}
+</script>
+</body>
+</html>

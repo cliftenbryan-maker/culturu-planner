@@ -1,0 +1,10 @@
+project_id = "culturu-planner"
+
+# Alleen de instellingen die dit project nodig heeft.
+# De functies controleren zelf wie ze aanroept (cron-geheim of ingelogde teamgebruiker).
+
+[functions.publish-due]
+verify_jwt = false
+
+[functions.connect]
+verify_jwt = false
