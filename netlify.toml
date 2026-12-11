@@ -1,0 +1,10 @@
+# Het dashboard is een statische pagina in web/; er is geen build nodig.
+[build]
+  publish = "web"
+  command = ""
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
