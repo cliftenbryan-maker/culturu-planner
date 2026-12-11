@@ -73,6 +73,7 @@ Optioneel:
 
 | Variabele | Standaard | Betekenis |
 |---|---|---|
+| `META_CONFIG_ID` | – | Configuratie-ID bij *Facebook Login for Business* (verplicht bij dat type login) |
 | `META_PAGE_ID` | eerste pagina | Welke Facebook-pagina, als je account er meer beheert |
 | `META_GRAPH_VERSION` | `v26.0` | Versie van de Meta Graph API |
 | `TIKTOK_PRIVACY` | `SELF_ONLY` | Zet op `PUBLIC_TO_EVERYONE` zodra de TikTok-app geaudit is |

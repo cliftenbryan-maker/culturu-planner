@@ -66,13 +66,16 @@ Deno.serve(async (req) => {
 
 function authorizeUrl(p: Provider, state: string): string {
   if (p === "meta") {
-    return `https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth?` + new URLSearchParams({
-      client_id: env("META_APP_ID"), redirect_uri: redirectUri(p), state, response_type: "code",
-      scope: [
-        "pages_show_list", "pages_read_engagement", "pages_manage_posts",
-        "instagram_basic", "instagram_content_publish", "business_management",
-      ].join(","),
-    });
+    // Facebook Login for Business werkt met een configuratie (META_CONFIG_ID);
+    // gewone Facebook Login met een lijst rechten (scope).
+    const configId = Deno.env.get("META_CONFIG_ID");
+    const q: Record<string, string> = { client_id: env("META_APP_ID"), redirect_uri: redirectUri(p), state, response_type: "code" };
+    if (configId) q.config_id = configId;
+    else q.scope = [
+      "pages_show_list", "pages_read_engagement", "pages_manage_posts",
+      "instagram_basic", "instagram_content_publish", "business_management",
+    ].join(",");
+    return `https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth?` + new URLSearchParams(q);
   }
   if (p === "tiktok") {
     return "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({
