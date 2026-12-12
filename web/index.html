@@ -244,7 +244,8 @@ async function loadAccounts(){
 }
 async function loadTeam(){
  const {data,error}=await sb.from('team_members').select('*').order('email');
- if(error){toast('Team laden mislukt: '+error.message);return}team=data||[];isAdmin=team.some(t=>t.email===me&&t.role==='beheerder');
+ if(error){toast('Team laden mislukt: '+error.message);return}team=data||[];isAdmin=team.some(t=>(t.email||'').toLowerCase()===me&&t.role==='beheerder');
+ if(!isAdmin){const r=await sb.rpc('is_admin');if(r.data===true)isAdmin=true}
  if(view==='kanalen')renderKanalen();
 }
 async function loadLog(id){
@@ -310,7 +311,7 @@ function renderQueue(){
 function renderKanalen(){
  $('#kanalen').innerHTML=CH.map(c=>{const a=accounts.find(x=>x.channel===c.k);
   return'<div class="panel"><h3><i class="dot c-'+c.k+'" style="width:14px;height:14px"></i>'+c.n+'<span class="badge">'+(a?'Gekoppeld':'Niet gekoppeld')+'</span></h3><div class="small">'+(a?esc(a.account_name||'')+' · bijgewerkt '+fmtT(a.updated_at):'Nog geen account gekoppeld')+(c.needs==='media'?' · foto of video verplicht':c.needs==='video'?' · video verplicht':'')+'</div>'+
-  (c.k==='instagram'?'<p class="small" style="margin:8px 0 0">Wordt samen met Facebook gekoppeld.</p>':!isAdmin?'':'<button class="btn s" style="margin-top:10px" data-connect="'+c.prov+'">'+(a?'Opnieuw koppelen':'Koppelen')+'</button>')+'</div>'}).join('');
+  (c.k==='instagram'?'<p class="small" style="margin:8px 0 0">Wordt samen met Facebook gekoppeld.</p>':'<button class="btn s" style="margin-top:10px" data-connect="'+c.prov+'">'+(a?'Opnieuw koppelen':'Koppelen')+'</button>')+'</div>'}).join('');
  $('#team').innerHTML=team.map(t=>'<div class="item" style="grid-template-columns:minmax(0,1fr) auto auto"><div><div class="t">'+esc(t.email)+(t.email===me?' (jij)':'')+'</div><div class="m">'+(t.role==='beheerder'?'Beheerder':'Lid')+'</div></div>'+
   (isAdmin&&t.email!==me?'<button class="btn s" data-role="'+esc(t.email)+'">'+(t.role==='beheerder'?'Maak lid':'Maak beheerder')+'</button><button class="btn s g" data-rm="'+esc(t.email)+'" aria-label="Verwijder '+esc(t.email)+'">Verwijder</button>':'<span></span><span></span>')+'</div>').join('');
  $('#teamform').hidden=!isAdmin;
@@ -473,7 +474,8 @@ async function start(session){
   .on('postgres_changes',{event:'*',schema:'public',table:'posts'},reloadSoon).subscribe();
  setInterval(load,60000);
 }
-sb.auth.onAuthStateChange((_e,session)=>start(session));
+// Geen Supabase-aanroepen direct in deze callback (kan vastlopen); daarom via setTimeout
+sb.auth.onAuthStateChange((_e,session)=>{setTimeout(()=>start(session),0)});
 sb.auth.getSession().then(({data})=>start(data.session));
 }
 </script>
