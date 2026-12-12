@@ -1,7 +1,8 @@
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 export const env = (k: string, fallback?: string): string => {
-  const v = Deno.env.get(k) ?? fallback;
+  // trim(): geplakte secrets bevatten soms een spatie of lege regel
+  const v = Deno.env.get(k)?.trim() || fallback;
   if (v === undefined) throw new Error(`Omgevingsvariabele ${k} ontbreekt`);
   return v;
 };
