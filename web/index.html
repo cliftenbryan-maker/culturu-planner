@@ -112,6 +112,16 @@ nav .new{color:var(--acc)}
 .badge{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--acc2);color:var(--acc);font-weight:700}
 .ok{color:#1a7f37;font-size:14px}
 .preview{white-space:pre-wrap;font-size:14px;margin:0}
+.tt{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
+.tt .who{display:flex;align-items:center;gap:10px;margin:8px 0}
+.tt .who img{width:36px;height:36px;border-radius:50%;object-fit:cover}
+.tt select{width:100%}
+.tt .ck{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px}
+.tt .ck input{width:20px;height:20px;accent-color:var(--acc)}
+.tt .ck.off{opacity:.5}
+.tt .sub{margin-left:28px}
+.tt .note{font-size:13px;color:var(--mute);margin:2px 0 6px}
+.tt a{color:inherit}
 </style>
 </head>
 <body>
@@ -231,8 +241,8 @@ const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
 /* ---------- gegevens ---------- */
 let posts=new Map(), accounts=[], team=[], me='', isAdmin=false;
 function fromRow(r){
- const c={};for(const k of CHK)c[k]={on:false,text:'',time:'',status:'concept',ytTitle:''};
- for(const t of r.post_targets||[])c[t.channel]={on:t.enabled,text:t.body_override||'',time:t.scheduled_at||'',status:t.status,ytTitle:t.yt_title||'',remoteUrl:t.remote_url,remoteId:t.remote_id,error:t.error,publishedAt:t.published_at,saved:true};
+ const c={};for(const k of CHK)c[k]={on:false,text:'',time:'',status:'concept',ytTitle:'',opts:{}};
+ for(const t of r.post_targets||[])c[t.channel]={on:t.enabled,text:t.body_override||'',time:t.scheduled_at||'',status:t.status,ytTitle:t.yt_title||'',opts:t.options||{},remoteUrl:t.remote_url,remoteId:t.remote_id,error:t.error,publishedAt:t.published_at,saved:true};
  return{id:r.id,title:r.title,text:r.body,media:r.media||[],channels:c,created:r.created_at,by:r.created_by_email||''};
 }
 async function load(){
@@ -257,7 +267,7 @@ async function savePost(p){
  const {error}=await sb.from('posts').upsert({id:p.id,title:p.title,body:p.text,media:p.media});
  if(error)throw error;
  const rows=CHK.filter(k=>!LOCKED.includes(p.channels[k].status)&&(p.channels[k].on||p.channels[k].saved)).map(k=>{const c=p.channels[k];
-  return{post_id:p.id,channel:k,enabled:c.on,body_override:c.text||'',yt_title:c.ytTitle||'',scheduled_at:c.time||null,status:c.status==='gepland'?'gepland':'concept',error:null}});
+  return{post_id:p.id,channel:k,enabled:c.on,body_override:c.text||'',yt_title:c.ytTitle||'',options:c.opts||{},scheduled_at:c.time||null,status:c.status==='gepland'?'gepland':'concept',error:null}});
  if(rows.length){const {error:e2}=await sb.from('post_targets').upsert(rows,{onConflict:'post_id,channel'});if(e2)throw e2}
 }
 let reloadT;const reloadSoon=()=>{clearTimeout(reloadT);reloadT=setTimeout(load,400)};
@@ -324,7 +334,7 @@ function show(v){view=v;for(const s of ['agenda','wachtrij','kanalen'])$('#v-'+s
 
 /* ---------- editor ---------- */
 let ed=null;
-function blank(time){const c={};for(const k of CHK)c[k]={on:k==='facebook'||k==='instagram',text:'',time:time||'',status:'concept',ytTitle:''};
+function blank(time){const c={};for(const k of CHK)c[k]={on:k==='facebook'||k==='instagram',text:'',time:time||'',status:'concept',ytTitle:'',opts:{}};
  return{id:crypto.randomUUID(),title:'',text:'',media:[],channels:c}}
 function defTime(day){const d=day?new Date(day+'T19:00'):new Date(Date.now()+36e5);if(!day)d.setMinutes(0,0,0);return d.toISOString()}
 async function openEd(p){
@@ -333,7 +343,7 @@ async function openEd(p){
  $('#e-title').value=ed.title;$('#e-text').value=ed.text;
  $('#e-time').value=toLocalInput(firstTime(ed)||'');$('#e-del').hidden=isNew;
  $('#e-warn').innerHTML='';$('#e-upl').textContent='';$('#e-log').textContent=ed.by?'Gemaakt door '+ed.by:'';
- drawMedia();drawCh();count();
+ ttInfo=null;drawMedia();drawCh();count();
  $('#sheet').hidden=false;document.body.style.overflow='hidden';
  if(!isNew){const l=await loadLog(p.id);if(ed&&ed.id===p.id)$('#e-log').innerHTML=(ed.by?esc('Gemaakt door '+ed.by)+'<br>':'')+l.map(x=>esc(fmtT(x.at)+' · '+(CH.find(c=>c.k===x.channel)?.n||'')+' · '+x.message)).join('<br>')}
 }
@@ -341,6 +351,7 @@ function closeEd(){$('#sheet').hidden=true;document.body.style.overflow='';ed=nu
 function count(){$('#e-count').textContent=$('#e-text').value.length+' tekens'}
 function drawMedia(){
  $('#e-media').innerHTML=ed.media.map((m,i)=>{const u=mediaUrl(m);return'<div class="mi">'+(m.type==='video'?'<video src="'+esc(u)+'" muted preload="metadata"></video>':'<img alt="" src="'+esc(u)+'">')+'<span class="kind">'+(m.type==='video'?'video':'foto')+'</span><button class="x" data-i="'+i+'" aria-label="Verwijder">×</button></div>'}).join('');
+ measureVideo();
 }
 function preview(k,s){return((k==='youtube'&&s.ytTitle)?s.ytTitle+'\n\n':'')+((s.text||'').trim()||ed.text||'(geen tekst)')}
 function drawCh(){
@@ -349,16 +360,84 @@ function drawCh(){
   (c.k==='youtube'?'<label class="f">Videotitel (max. 100)</label><input type="text" data-f="ytTitle" maxlength="100" value="'+esc(s.ytTitle)+'"'+(lock?' disabled':'')+'>':'')+
   '<label class="f">Eigen tekst voor '+c.n+' <span class="count">max. '+c.lim.toLocaleString('nl-NL')+'</span></label><textarea data-f="text" placeholder="Leeg = basistekst"'+(lock?' disabled':'')+'>'+esc(s.text)+'</textarea>'+
   '<label class="f">Tijdstip</label><input type="datetime-local" data-f="time" value="'+toLocalInput(s.time)+'"'+(lock?' disabled':'')+'>'+
+  (c.k==='tiktok'?ttHtml(s,lock):'')+
   (s.status==='gepubliceerd'?'<p class="ok">Gepubliceerd '+fmtT(s.publishedAt)+(url?' · <a href="'+esc(url)+'" target="_blank" rel="noopener">bekijk</a>':'')+'</p>':'')+
   (s.status==='verwerken'||s.status==='bezig'?'<p class="small">Het platform verwerkt deze post nog.</p>':'')+
   (s.status==='mislukt'?'<p class="warn">'+esc(s.error)+'</p>':'')+
   (s.on&&!lock?'<div class="row" style="margin-top:8px"><button class="btn s" type="button" data-now="'+c.k+'">'+(s.status==='mislukt'?'Opnieuw proberen':'Nu publiceren')+'</button>'+(s.status==='gepland'?'<button class="btn s g" type="button" data-unplan="'+c.k+'">Terug naar concept</button>':'')+'</div>':'')+
   '<p class="small" style="margin:8px 0 0">Voorbeeld:</p><p class="preview">'+esc(preview(c.k,s))+'</p></div></details>'}).join('');
+ planBtn();
+ if(ed.channels.tiktok.on&&!ttInfo)loadTT();
+}
+
+/* ---------- TikTok (richtlijnen Content Posting API) ---------- */
+const TT_PRIV={PUBLIC_TO_EVERYONE:'Iedereen',MUTUAL_FOLLOW_FRIENDS:'Vrienden (volgen elkaar)',FOLLOWER_OF_CREATOR:'Volgers',SELF_ONLY:'Alleen ik'};
+const TT_MUSIC='https://www.tiktok.com/legal/page/global/music-usage-confirmation/en';
+const TT_BC='https://www.tiktok.com/legal/page/global/bc-policy/en';
+const TT_NONE='Geef aan of je inhoud jezelf, een derde partij of beide promoot.';
+let ttInfo=null,ttDur=null;
+async function loadTT(){
+ ttInfo={loading:true};
+ const {data,error}=await sb.functions.invoke('connect',{body:{action:'tiktok-creator'}});
+ let msg=data?.error||'';
+ if(error&&!msg){try{msg=(await error.context.json()).error}catch(e){msg=error.message}}
+ ttInfo=msg?{error:msg}:data;
+ if(ed){readEd();drawCh()}
+}
+function measureVideo(){
+ const v=ed&&ed.media.find(m=>m.type==='video');ttDur=null;if(!v)return;
+ const el=document.createElement('video');el.preload='metadata';el.muted=true;
+ el.onloadedmetadata=()=>{ttDur=el.duration;if(ed){readEd();drawCh()}};el.src=mediaUrl(v);
+}
+function ttProblem(o){
+ if(!ttInfo||ttInfo.loading)return'TikTok: accountgegevens worden nog geladen.';
+ if(ttInfo.error)return'TikTok: '+ttInfo.error;
+ if(!o.privacy)return'TikTok: kies wie de video mag zien.';
+ if(!ttInfo.privacy_level_options.includes(o.privacy))return'TikTok: deze privacy-keuze is niet beschikbaar.';
+ if(o.disclose&&!o.own&&!o.branded)return'TikTok: '+TT_NONE;
+ if(o.disclose&&o.branded&&o.privacy==='SELF_ONLY')return'TikTok: branded content kan niet op "Alleen ik" staan.';
+ if(ttDur&&ttInfo.max_video_post_duration_sec&&ttDur>ttInfo.max_video_post_duration_sec)return'TikTok: de video is '+Math.round(ttDur)+' seconden, maximaal '+ttInfo.max_video_post_duration_sec+' voor dit account.';
+ return'';
+}
+function planBtn(){
+ const s=ed&&ed.channels.tiktok,o=s&&s.opts||{},b=$('#e-plan');
+ const block=s&&s.on&&!LOCKED.includes(s.status)&&o.disclose&&!o.own&&!o.branded;
+ b.disabled=!!block;b.title=block?TT_NONE:'';
+ document.querySelectorAll('[data-now="tiktok"]').forEach(x=>{x.disabled=!!block;x.title=block?TT_NONE:''});
+}
+function ttHtml(s,lock){
+ const o=s.opts||(s.opts={}),dis=lock?' disabled':'';
+ let h='<div class="tt">';
+ if(!ttInfo||ttInfo.loading)h+='<p class="small">TikTok-account laden…</p>';
+ else if(ttInfo.error)h+='<p class="warn">'+esc(ttInfo.error)+'</p>';
+ else h+='<div class="who">'+(safeUrl(ttInfo.avatar)?'<img alt="" src="'+esc(ttInfo.avatar)+'">':'')+'<div><div class="small">Wordt geplaatst op</div><b>'+esc(ttInfo.nickname||ttInfo.username)+'</b>'+(ttInfo.username?' <span class="small">@'+esc(ttInfo.username)+'</span>':'')+'</div></div>';
+ const opts=(ttInfo&&ttInfo.privacy_level_options)||[];
+ const brandedOn=o.disclose&&o.branded;
+ h+='<label class="f" for="tt-priv">Wie mag deze video zien?</label><select id="tt-priv" data-tt="privacy"'+dis+'><option value=""'+(o.privacy?'':' selected')+' disabled>Kies…</option>'+
+  opts.map(v=>{const off=brandedOn&&v==='SELF_ONLY';return'<option value="'+esc(v)+'"'+(o.privacy===v?' selected':'')+(off?' disabled title="Branded content visibility cannot be set to private."':'')+'>'+esc(TT_PRIV[v]||v)+(off?' (niet bij branded content)':'')+'</option>'}).join('')+'</select>';
+ if(brandedOn)h+='<p class="note">Branded content kan niet privé zijn, dus "Alleen ik" staat uit.</p>';
+ const ck=(f,label,off)=>'<label class="ck'+(off?' off':'')+'"><input type="checkbox" data-tt="'+f+'"'+(o[f]&&!off?' checked':'')+(off||lock?' disabled':'')+'>'+label+(off?' <span class="small">(uit in je TikTok-instellingen)</span>':'')+'</label>';
+ h+='<label class="f">Kijkers mogen</label>'+ck('comment','Reageren',ttInfo&&ttInfo.comment_disabled)+ck('duet','Duet maken',ttInfo&&ttInfo.duet_disabled)+ck('stitch','Stitch maken',ttInfo&&ttInfo.stitch_disabled);
+ h+='<label class="f">Commerciële inhoud</label>'+ck('disclose','Deze video promoot een merk, product of dienst',false);
+ if(o.disclose){
+  const priv=o.privacy==='SELF_ONLY';
+  h+='<div class="sub">'+ck('own','Je eigen merk',false)+
+   '<label class="ck'+(priv?' off':'')+'"><input type="checkbox" data-tt="branded"'+(o.branded&&!priv?' checked':'')+(priv||lock?' disabled':'')+'>Branded content (voor een ander merk)</label>'+
+   (priv?'<p class="note">Branded content kan niet op "Alleen ik" staan. Kies eerst een andere zichtbaarheid.</p>':'')+
+   (o.branded?'<p class="note">Je video krijgt het label "Paid partnership".</p>':o.own?'<p class="note">Je video krijgt het label "Promotional content".</p>':'<p class="warn">'+TT_NONE+'</p>')+'</div>';
+ }
+ h+='<p class="note" style="margin-top:10px">'+(o.disclose&&o.branded
+  ?'Door te posten ga je akkoord met TikTok\'s <a href="'+TT_BC+'" target="_blank" rel="noopener">Branded Content Policy</a> en <a href="'+TT_MUSIC+'" target="_blank" rel="noopener">Music Usage Confirmation</a>.'
+  :'Door te posten ga je akkoord met TikTok\'s <a href="'+TT_MUSIC+'" target="_blank" rel="noopener">Music Usage Confirmation</a>.')+'</p>';
+ h+='<p class="note">Na het publiceren kan het een paar minuten duren voordat de video op je profiel staat. De status zie je hier en in de wachtrij.</p>';
+ if(ttDur&&ttInfo&&ttInfo.max_video_post_duration_sec)h+='<p class="note">Videolengte '+Math.round(ttDur)+' s, maximaal '+ttInfo.max_video_post_duration_sec+' s.</p>';
+ return h+'</div>';
 }
 function readEd(){
  ed.title=$('#e-title').value.trim();ed.text=$('#e-text').value;
  document.querySelectorAll('#e-ch .ch').forEach(d=>{const s=ed.channels[d.dataset.k];
-  d.querySelectorAll('[data-f]').forEach(i=>{const f=i.dataset.f;if(i.disabled)return;if(f==='on')s.on=i.checked;else if(f==='time')s.time=fromLocalInput(i.value);else s[f]=i.value})});
+  d.querySelectorAll('[data-f]').forEach(i=>{const f=i.dataset.f;if(i.disabled)return;if(f==='on')s.on=i.checked;else if(f==='time')s.time=fromLocalInput(i.value);else s[f]=i.value});
+  d.querySelectorAll('[data-tt]').forEach(i=>{const f=i.dataset.tt;s.opts=s.opts||{};if(i.disabled){if(i.type==='checkbox')s.opts[f]=false;return}s.opts[f]=i.type==='checkbox'?i.checked:i.value})});
 }
 function validate(plan,only){
  const w=[],hasImg=ed.media.some(m=>m.type==='image'),hasVid=ed.media.some(m=>m.type==='video');
@@ -371,6 +450,7 @@ function validate(plan,only){
   if(c.needs==='video'&&!hasVid)w.push(c.n+': voeg een video toe.');
   if(c.k==='youtube'&&!s.ytTitle.trim())w.push('YouTube: vul een videotitel in.');
   if(c.k==='facebook'&&!t.trim()&&!ed.media.length)w.push('Facebook: voeg tekst of media toe.');
+  if(c.k==='tiktok'){const pr=ttProblem(s.opts||{});if(pr)w.push(pr)}
   if(c.k==='instagram'&&ed.media.length>10)w.push('Instagram: maximaal 10 foto\'s of video\'s.');
  }
  $('#e-warn').innerHTML=w.map(x=>'<p class="warn">'+esc(x)+'</p>').join('');
@@ -424,7 +504,7 @@ $('#drop').ondragover=e=>e.preventDefault();
 $('#drop').ondrop=e=>{e.preventDefault();readEd();addFiles([...e.dataTransfer.files])};
 $('#e-media').onclick=e=>{const b=e.target.closest('.x');if(b){ed.media.splice(+b.dataset.i,1);drawMedia()}};
 $('#e-apply').onclick=()=>{readEd();const t=fromLocalInput($('#e-time').value);if(!t)return;for(const k of CHK){const s=ed.channels[k];if(!LOCKED.includes(s.status))s.time=t}drawCh()};
-$('#e-ch').addEventListener('change',e=>{if(e.target.dataset.f==='on'){readEd();drawCh()}});
+$('#e-ch').addEventListener('change',e=>{if(e.target.dataset.f==='on'||e.target.dataset.tt){readEd();drawCh()}});
 $('#e-ch').addEventListener('input',e=>{const f=e.target.dataset.f;if(f==='text'||f==='ytTitle'){readEd();const d=e.target.closest('.ch');d.querySelector('.preview').textContent=preview(d.dataset.k,ed.channels[d.dataset.k])}});
 $('#e-ch').addEventListener('click',e=>{const n=e.target.closest('[data-now]'),u=e.target.closest('[data-unplan]');
  if(n){readEd();const k=n.dataset.now;if(!validate(true,k))return;const s=ed.channels[k];s.status='gepland';s.time=new Date().toISOString();

@@ -13,7 +13,7 @@ import {
 export interface MediaItem { path: string; type: "image" | "video"; mime?: string; name?: string }
 export interface Job {
   post: { id: string; title: string; body: string; media: MediaItem[] };
-  target: { id: string; channel: Channel; body_override: string; yt_title: string; state: Record<string, any> };
+  target: { id: string; channel: Channel; body_override: string; yt_title: string; state: Record<string, any>; options?: Record<string, any> };
   text: string;
 }
 export type Outcome =
@@ -100,7 +100,7 @@ const instagram: Adapter = async (sb, job) => {
 // ------------------------------------------------------------------ TikTok
 const TT = "https://open.tiktokapis.com/v2";
 
-async function tiktokToken(sb: SupabaseClient): Promise<Account> {
+export async function tiktokToken(sb: SupabaseClient): Promise<Account> {
   const acc = await getAccount(sb, "tiktok");
   if (acc.expires_at && new Date(acc.expires_at).getTime() > Date.now() + 5 * 60_000) return acc;
   if (!acc.refresh_token) throw new Error("TikTok-token verlopen; koppel TikTok opnieuw");
@@ -124,6 +124,32 @@ async function ttPost(path: string, token: string, body: unknown) {
   }));
 }
 
+/** Actuele gegevens van het TikTok-account (verplicht te tonen volgens TikTok's richtlijnen). */
+export async function tiktokCreatorInfo(sb: SupabaseClient) {
+  const acc = await tiktokToken(sb);
+  const res = await fetch(`${TT}/post/publish/creator_info/query/`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${acc.access_token}`, "Content-Type": "application/json; charset=UTF-8" },
+    body: "{}",
+  });
+  const j = await res.json().catch(() => ({}));
+  const code = j?.error?.code;
+  if (code && code !== "ok") {
+    // bv. spam_risk_too_many_posts / reached_active_user_cap: nu niet posten
+    throw new Error(code.startsWith("spam_risk") || code === "reached_active_user_cap"
+      ? "Dit TikTok-account kan op dit moment niet posten. Probeer het later opnieuw."
+      : `TikTok: ${j.error.message || code}`);
+  }
+  if (!res.ok) throw new Error(`TikTok: ${res.status}`);
+  const d = j.data ?? {};
+  return {
+    nickname: d.creator_nickname ?? "", username: d.creator_username ?? "", avatar: d.creator_avatar_url ?? "",
+    privacy_level_options: (d.privacy_level_options ?? []) as string[],
+    comment_disabled: !!d.comment_disabled, duet_disabled: !!d.duet_disabled, stitch_disabled: !!d.stitch_disabled,
+    max_video_post_duration_sec: d.max_video_post_duration_sec ?? null,
+  };
+}
+
 const tiktok: Adapter = async (sb, job) => {
   const acc = await tiktokToken(sb);
   const token = acc.access_token;
@@ -133,11 +159,16 @@ const tiktok: Adapter = async (sb, job) => {
     const video = job.post.media.find((m) => m.type === "video");
     if (!video) throw new Error("TikTok heeft een video nodig");
 
-    const info = (await ttPost("/post/publish/creator_info/query/", token, {})).data ?? {};
-    const options: string[] = info.privacy_level_options ?? [];
-    const wanted = env("TIKTOK_PRIVACY", "SELF_ONLY");
-    const privacy = options.includes(wanted) ? wanted : (options.includes("SELF_ONLY") ? "SELF_ONLY" : options[0]);
-    if (!privacy) throw new Error("TikTok gaf geen privacy-opties terug");
+    // Alles wat de gebruiker in de editor koos; niets standaard aan (TikTok-richtlijnen)
+    const o = job.target.options ?? {};
+    const info = await tiktokCreatorInfo(sb);
+    const privacy = String(o.privacy ?? "");
+    if (!privacy) throw new Error("Kies in de editor wie de TikTok-video mag zien");
+    if (!info.privacy_level_options.includes(privacy)) throw new Error(`Privacy-keuze ${privacy} is niet (meer) beschikbaar voor dit TikTok-account`);
+    const brandContent = !!(o.disclose && o.branded);
+    const brandOrganic = !!(o.disclose && o.own);
+    if (o.disclose && !brandContent && !brandOrganic) throw new Error("TikTok: geef aan of de inhoud jezelf, een ander merk of beide promoot");
+    if (brandContent && privacy === "SELF_ONLY") throw new Error("TikTok: branded content kan niet op 'Alleen ik' staan");
 
     const { bytes, mime } = await downloadMedia(video.path);
     const size = bytes.byteLength;
@@ -146,7 +177,13 @@ const tiktok: Adapter = async (sb, job) => {
     const count = Math.max(1, Math.floor(size / chunk));
 
     const init = await ttPost("/post/publish/video/init/", token, {
-      post_info: { title: job.text.slice(0, 2200), privacy_level: privacy, disable_comment: false, disable_duet: false, disable_stitch: false },
+      post_info: {
+        title: job.text.slice(0, 2200), privacy_level: privacy,
+        disable_comment: info.comment_disabled || !o.comment,
+        disable_duet: info.duet_disabled || !o.duet,
+        disable_stitch: info.stitch_disabled || !o.stitch,
+        brand_content_toggle: brandContent, brand_organic_toggle: brandOrganic,
+      },
       source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: chunk, total_chunk_count: count },
     });
     publishId = init.data.publish_id;

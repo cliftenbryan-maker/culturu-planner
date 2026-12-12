@@ -1,9 +1,11 @@
 // Kanalen koppelen via OAuth.
 //   POST  /connect            { provider: "meta" | "tiktok" | "youtube" }  (alleen beheerders)
 //         -> { url }  waar het dashboard naartoe stuurt
+//   POST  /connect            { action: "tiktok-creator" }  (teamleden) -> TikTok-accountgegevens
 //   GET   /connect/callback/<provider>?code=..&state=..
 //         -> slaat tokens op en stuurt terug naar het dashboard
 
+import { tiktokCreatorInfo } from "../_shared/adapters.ts";
 import { admin, env, getJson, GRAPH, GRAPH_VERSION, postForm, randomState, saveAccount, SUPABASE_URL } from "../_shared/common.ts";
 
 const PROVIDERS = ["meta", "tiktok", "youtube"] as const;
@@ -31,9 +33,14 @@ Deno.serve(async (req) => {
       const email = u?.user?.email?.toLowerCase();
       if (!email) throw new Error("Niet ingelogd");
       const { data: member } = await sb.from("team_members").select("role").eq("email", email).maybeSingle();
-      if (member?.role !== "beheerder") throw new Error("Alleen beheerders kunnen kanalen koppelen");
+      if (!member) throw new Error("Je hoort niet bij het team");
+      const body = await req.json();
+      if (body.action === "tiktok-creator") {
+        return Response.json(await tiktokCreatorInfo(sb), { headers: cors });
+      }
+      if (member.role !== "beheerder") throw new Error("Alleen beheerders kunnen kanalen koppelen");
 
-      const { provider } = await req.json();
+      const { provider } = body;
       if (!PROVIDERS.includes(provider)) throw new Error("Onbekend platform");
       const state = randomState();
       await sb.from("oauth_states").delete().lt("created_at", new Date(Date.now() - 3600_000).toISOString());
