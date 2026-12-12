@@ -2,10 +2,12 @@
 //   POST  /connect            { provider: "meta" | "tiktok" | "youtube" }  (alleen beheerders)
 //         -> { url }  waar het dashboard naartoe stuurt
 //   POST  /connect            { action: "tiktok-creator" }  (teamleden) -> TikTok-accountgegevens
+//   POST  /connect            { action: "wp-categories" }   (teamleden) -> rubrieken van culturu.com
+//   POST  /connect            { provider: "website" }  (beheerders) -> test WordPress-inlog en slaat op
 //   GET   /connect/callback/<provider>?code=..&state=..
 //         -> slaat tokens op en stuurt terug naar het dashboard
 
-import { tiktokCreatorInfo } from "../_shared/adapters.ts";
+import { tiktokCreatorInfo, wpCategories, wpCheck } from "../_shared/adapters.ts";
 import { admin, env, getJson, GRAPH, GRAPH_VERSION, postForm, randomState, saveAccount, SUPABASE_URL } from "../_shared/common.ts";
 
 const PROVIDERS = ["meta", "tiktok", "youtube"] as const;
@@ -38,9 +40,17 @@ Deno.serve(async (req) => {
       if (body.action === "tiktok-creator") {
         return Response.json(await tiktokCreatorInfo(sb), { headers: cors });
       }
+      if (body.action === "wp-categories") {
+        return Response.json(await wpCategories(), { headers: cors });
+      }
       if (member.role !== "beheerder") throw new Error("Alleen beheerders kunnen kanalen koppelen");
 
       const { provider } = body;
+      if (provider === "website") {
+        const me = await wpCheck();
+        await saveAccount(sb, { channel: "website", account_id: me.id, account_name: me.name, access_token: "", refresh_token: null, expires_at: null });
+        return Response.json({ linked: `Website (${me.name})` }, { headers: cors });
+      }
       if (!PROVIDERS.includes(provider)) throw new Error("Onbekend platform");
       const state = randomState();
       await sb.from("oauth_states").delete().lt("created_at", new Date(Date.now() - 3600_000).toISOString());

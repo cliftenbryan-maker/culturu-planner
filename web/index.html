@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#221f1c);--ink:light-dark(#141210,#f1ede7);--mute:light-dark(#6b655e,#a39b91);--line:light-dark(#d6d1ca,#38332e);--acc:#c8371e;--acc2:light-dark(#fbe7e2,#3a1d17);
---fb:#1877f2;--ig:#d62976;--tt:light-dark(#111,#e9e9e9);--yt:#e02020}
+--fb:#1877f2;--ig:#d62976;--tt:light-dark(#111,#e9e9e9);--yt:#e02020;--web:#E3001A}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
@@ -51,7 +51,7 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .dot{width:8px;height:8px;border-radius:99px}
 .dot.done{opacity:.35}
 @media(min-width:700px){.day{min-height:96px}.dot{width:10px;height:10px}}
-.c-facebook{background:var(--fb)}.c-instagram{background:var(--ig)}.c-tiktok{background:var(--tt)}.c-youtube{background:var(--yt)}
+.c-facebook{background:var(--fb)}.c-instagram{background:var(--ig)}.c-tiktok{background:var(--tt)}.c-youtube{background:var(--yt)}.c-website{background:var(--web)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:10px}
 .legend span{display:flex;align-items:center;gap:5px}
 .grid2{display:grid;gap:14px}
@@ -145,7 +145,7 @@ nav .new{color:var(--acc)}
 <div class="panel">
 <div class="calhead"><button class="btn s" id="prev" aria-label="Vorige maand">‹</button><b id="mlabel"></b><button class="btn s" id="next" aria-label="Volgende maand">›</button></div>
 <div class="cal" id="cal"></div>
-<div class="legend"><span><i class="dot c-facebook"></i>Facebook</span><span><i class="dot c-instagram"></i>Instagram</span><span><i class="dot c-tiktok"></i>TikTok</span><span><i class="dot c-youtube"></i>YouTube</span><span><i class="dot done" style="background:var(--mute)"></i>gepubliceerd</span></div>
+<div class="legend"><span><i class="dot c-facebook"></i>Facebook</span><span><i class="dot c-instagram"></i>Instagram</span><span><i class="dot c-tiktok"></i>TikTok</span><span><i class="dot c-youtube"></i>YouTube</span><span><i class="dot c-website"></i>Culturu.com</span><span><i class="dot done" style="background:var(--mute)"></i>gepubliceerd</span></div>
 </div>
 <div>
 <div class="row" style="justify-content:space-between"><h2 id="daylabel">Vandaag</h2><button class="btn s p" id="addday">+ Post op deze dag</button></div>
@@ -219,7 +219,8 @@ const CH=[
  {k:'facebook',n:'Facebook',lim:63206,needs:null,prov:'meta'},
  {k:'instagram',n:'Instagram',lim:2200,needs:'media',prov:'meta'},
  {k:'tiktok',n:'TikTok',lim:2200,needs:'video',prov:'tiktok'},
- {k:'youtube',n:'YouTube',lim:5000,needs:'video',prov:'youtube'}
+ {k:'youtube',n:'YouTube',lim:5000,needs:'video',prov:'youtube'},
+ {k:'website',n:'Culturu.com',lim:100000,needs:null,prov:'website'}
 ];
 const CHK=CH.map(c=>c.k);
 const ST={concept:'Concept',gepland:'Gepland',bezig:'Bezig',verwerken:'Verwerken',gepubliceerd:'Gepubliceerd',mislukt:'Mislukt'};
@@ -321,7 +322,7 @@ function renderQueue(){
 }
 function renderKanalen(){
  $('#kanalen').innerHTML=CH.map(c=>{const a=accounts.find(x=>x.channel===c.k);
-  return'<div class="panel"><h3><i class="dot c-'+c.k+'" style="width:14px;height:14px"></i>'+c.n+'<span class="badge">'+(a?'Gekoppeld':'Niet gekoppeld')+'</span></h3><div class="small">'+(a?esc(a.account_name||'')+' · bijgewerkt '+fmtT(a.updated_at):'Nog geen account gekoppeld')+(c.needs==='media'?' · foto of video verplicht':c.needs==='video'?' · video verplicht':'')+'</div>'+
+  return'<div class="panel"><h3><i class="dot c-'+c.k+'" style="width:14px;height:14px"></i>'+c.n+'<span class="badge">'+(a?'Gekoppeld':'Niet gekoppeld')+'</span></h3><div class="small">'+(a?esc(a.account_name||'')+' · bijgewerkt '+fmtT(a.updated_at):'Nog geen account gekoppeld')+(c.needs==='media'?' · foto of video verplicht':c.needs==='video'?' · video verplicht':'')+'</div>'+(c.k==='website'?'<p class="small" style="margin:8px 0 0">Koppelen test de WordPress-inlog (applicatiewachtwoord in Supabase).</p>':'')+
   (c.k==='instagram'?'<p class="small" style="margin:8px 0 0">Wordt samen met Facebook gekoppeld.</p>':'<button class="btn s" style="margin-top:10px" data-connect="'+c.prov+'">'+(a?'Opnieuw koppelen':'Koppelen')+'</button>')+'</div>'}).join('');
  $('#team').innerHTML=team.map(t=>'<div class="item" style="grid-template-columns:minmax(0,1fr) auto auto"><div><div class="t">'+esc(t.email)+(t.email===me?' (jij)':'')+'</div><div class="m">'+(t.role==='beheerder'?'Beheerder':'Lid')+'</div></div>'+
   (isAdmin&&t.email!==me?'<button class="btn s" data-role="'+esc(t.email)+'">'+(t.role==='beheerder'?'Maak lid':'Maak beheerder')+'</button><button class="btn s g" data-rm="'+esc(t.email)+'" aria-label="Verwijder '+esc(t.email)+'">Verwijder</button>':'<span></span><span></span>')+'</div>').join('');
@@ -343,7 +344,7 @@ async function openEd(p){
  $('#e-title').value=ed.title;$('#e-text').value=ed.text;
  $('#e-time').value=toLocalInput(firstTime(ed)||'');$('#e-del').hidden=isNew;
  $('#e-warn').innerHTML='';$('#e-upl').textContent='';$('#e-log').textContent=ed.by?'Gemaakt door '+ed.by:'';
- ttInfo=null;drawMedia();drawCh();count();
+ ttInfo=null;wpCats=null;drawMedia();drawCh();count();
  $('#sheet').hidden=false;document.body.style.overflow='hidden';
  if(!isNew){const l=await loadLog(p.id);if(ed&&ed.id===p.id)$('#e-log').innerHTML=(ed.by?esc('Gemaakt door '+ed.by)+'<br>':'')+l.map(x=>esc(fmtT(x.at)+' · '+(CH.find(c=>c.k===x.channel)?.n||'')+' · '+x.message)).join('<br>')}
 }
@@ -353,14 +354,14 @@ function drawMedia(){
  $('#e-media').innerHTML=ed.media.map((m,i)=>{const u=mediaUrl(m);return'<div class="mi">'+(m.type==='video'?'<video src="'+esc(u)+'" muted preload="metadata"></video>':'<img alt="" src="'+esc(u)+'">')+'<span class="kind">'+(m.type==='video'?'video':'foto')+'</span><button class="x" data-i="'+i+'" aria-label="Verwijder">×</button></div>'}).join('');
  measureVideo();
 }
-function preview(k,s){return((k==='youtube'&&s.ytTitle)?s.ytTitle+'\n\n':'')+((s.text||'').trim()||ed.text||'(geen tekst)')}
+function preview(k,s){return((k==='youtube'&&s.ytTitle)?s.ytTitle+'\n\n':'')+((k==='website'&&s.opts&&s.opts.title)?s.opts.title+'\n\n':'')+((s.text||'').trim()||ed.text||'(geen tekst)')}
 function drawCh(){
  $('#e-ch').innerHTML=CH.map(c=>{const s=ed.channels[c.k],lock=LOCKED.includes(s.status),url=safeUrl(s.remoteUrl);
   return'<details class="ch" data-k="'+c.k+'"'+(s.on?' open':'')+'><summary><span class="bar c-'+c.k+'"></span><b>'+c.n+'</b><span class="chip st-'+s.status+'">'+ST[s.status]+'</span><label class="sw" onclick="event.stopPropagation()"><input type="checkbox" data-f="on"'+(s.on?' checked':'')+(lock?' disabled':'')+' aria-label="'+c.n+' aan"></label></summary><div class="body">'+
   (c.k==='youtube'?'<label class="f">Videotitel (max. 100)</label><input type="text" data-f="ytTitle" maxlength="100" value="'+esc(s.ytTitle)+'"'+(lock?' disabled':'')+'>':'')+
   '<label class="f">Eigen tekst voor '+c.n+' <span class="count">max. '+c.lim.toLocaleString('nl-NL')+'</span></label><textarea data-f="text" placeholder="Leeg = basistekst"'+(lock?' disabled':'')+'>'+esc(s.text)+'</textarea>'+
   '<label class="f">Tijdstip</label><input type="datetime-local" data-f="time" value="'+toLocalInput(s.time)+'"'+(lock?' disabled':'')+'>'+
-  (c.k==='tiktok'?ttHtml(s,lock):'')+
+  (c.k==='tiktok'?ttHtml(s,lock):'')+(c.k==='website'?wsHtml(s,lock):'')+
   (s.status==='gepubliceerd'?'<p class="ok">Gepubliceerd '+fmtT(s.publishedAt)+(url?' · <a href="'+esc(url)+'" target="_blank" rel="noopener">bekijk</a>':'')+'</p>':'')+
   (s.status==='verwerken'||s.status==='bezig'?'<p class="small">Het platform verwerkt deze post nog.</p>':'')+
   (s.status==='mislukt'?'<p class="warn">'+esc(s.error)+'</p>':'')+
@@ -368,6 +369,31 @@ function drawCh(){
   '<p class="small" style="margin:8px 0 0">Voorbeeld:</p><p class="preview">'+esc(preview(c.k,s))+'</p></div></details>'}).join('');
  planBtn();
  if(ed.channels.tiktok.on&&!ttInfo)loadTT();
+ if(ed.channels.website.on&&!wpCats)loadWP();
+}
+
+/* ---------- Culturu.com (WordPress) ---------- */
+let wpCats=null;
+async function loadWP(){
+ wpCats={loading:true};
+ const {data,error}=await sb.functions.invoke('connect',{body:{action:'wp-categories'}});
+ let msg=data?.error||'';
+ if(error&&!msg){try{msg=(await error.context.json()).error}catch(e){msg=error.message}}
+ wpCats=msg?{error:msg}:{list:data||[]};
+ if(ed){readEd();drawCh()}
+}
+function wsHtml(s,lock){
+ const o=s.opts||(s.opts={}),dis=lock?' disabled':'';
+ let h='<div class="tt">';
+ h+='<label class="f">Artikeltitel</label><input type="text" data-ws="title" maxlength="200" placeholder="Leeg = interne titel" value="'+esc(o.title||'')+'"'+dis+'>';
+ h+='<label class="f">Rubriek</label>';
+ if(!wpCats||wpCats.loading)h+='<p class="small">Rubrieken laden…</p>';
+ else if(wpCats.error)h+='<p class="warn">'+esc(wpCats.error)+'</p>';
+ else h+='<select data-ws="category"'+dis+'><option value="">Geen rubriek</option>'+wpCats.list.map(c=>'<option value="'+c.id+'"'+(String(o.category)===String(c.id)?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select>';
+ h+='<label class="f">Samenvatting (optioneel)</label><textarea data-ws="excerpt" style="min-height:60px"'+dis+'>'+esc(o.excerpt||'')+'</textarea>';
+ h+='<label class="f">Op de website</label><select data-ws="status"'+dis+'><option value="publish"'+(o.status!=='draft'?' selected':'')+'>Direct online zetten</option><option value="draft"'+(o.status==='draft'?' selected':'')+'>Als concept klaarzetten in WordPress</option></select>';
+ h+='<p class="note">De eerste foto wordt de uitgelichte afbeelding. Andere foto\'s en video\'s komen onder de tekst.</p>';
+ return h+'</div>';
 }
 
 /* ---------- TikTok (richtlijnen Content Posting API) ---------- */
@@ -437,6 +463,7 @@ function readEd(){
  ed.title=$('#e-title').value.trim();ed.text=$('#e-text').value;
  document.querySelectorAll('#e-ch .ch').forEach(d=>{const s=ed.channels[d.dataset.k];
   d.querySelectorAll('[data-f]').forEach(i=>{const f=i.dataset.f;if(i.disabled)return;if(f==='on')s.on=i.checked;else if(f==='time')s.time=fromLocalInput(i.value);else s[f]=i.value});
+  d.querySelectorAll('[data-ws]').forEach(i=>{if(i.disabled)return;s.opts=s.opts||{};s.opts[i.dataset.ws]=i.value});
   d.querySelectorAll('[data-tt]').forEach(i=>{const f=i.dataset.tt;s.opts=s.opts||{};if(i.disabled){if(i.type==='checkbox')s.opts[f]=false;return}s.opts[f]=i.type==='checkbox'?i.checked:i.value})});
 }
 function validate(plan,only){
@@ -451,6 +478,8 @@ function validate(plan,only){
   if(c.k==='youtube'&&!s.ytTitle.trim())w.push('YouTube: vul een videotitel in.');
   if(c.k==='facebook'&&!t.trim()&&!ed.media.length)w.push('Facebook: voeg tekst of media toe.');
   if(c.k==='tiktok'){const pr=ttProblem(s.opts||{});if(pr)w.push(pr)}
+  if(c.k==='website'&&!((s.opts||{}).title||'').trim()&&!ed.title.trim())w.push('Culturu.com: vul een artikeltitel in.');
+  if(c.k==='website'&&!t.trim())w.push('Culturu.com: het artikel heeft nog geen tekst.');
   if(c.k==='instagram'&&ed.media.length>10)w.push('Instagram: maximaal 10 foto\'s of video\'s.');
  }
  $('#e-warn').innerHTML=w.map(x=>'<p class="warn">'+esc(x)+'</p>').join('');
@@ -505,7 +534,7 @@ $('#drop').ondrop=e=>{e.preventDefault();readEd();addFiles([...e.dataTransfer.fi
 $('#e-media').onclick=e=>{const b=e.target.closest('.x');if(b){ed.media.splice(+b.dataset.i,1);drawMedia()}};
 $('#e-apply').onclick=()=>{readEd();const t=fromLocalInput($('#e-time').value);if(!t)return;for(const k of CHK){const s=ed.channels[k];if(!LOCKED.includes(s.status))s.time=t}drawCh()};
 $('#e-ch').addEventListener('change',e=>{if(e.target.dataset.f==='on'||e.target.dataset.tt){readEd();drawCh()}});
-$('#e-ch').addEventListener('input',e=>{const f=e.target.dataset.f;if(f==='text'||f==='ytTitle'){readEd();const d=e.target.closest('.ch');d.querySelector('.preview').textContent=preview(d.dataset.k,ed.channels[d.dataset.k])}});
+$('#e-ch').addEventListener('input',e=>{const f=e.target.dataset.f;if(f==='text'||f==='ytTitle'||e.target.dataset.ws==='title'){readEd();const d=e.target.closest('.ch');d.querySelector('.preview').textContent=preview(d.dataset.k,ed.channels[d.dataset.k])}});
 $('#e-ch').addEventListener('click',e=>{const n=e.target.closest('[data-now]'),u=e.target.closest('[data-unplan]');
  if(n){readEd();const k=n.dataset.now;if(!validate(true,k))return;const s=ed.channels[k];s.status='gepland';s.time=new Date().toISOString();
   for(const x of CHK){if(x!==k&&ed.channels[x].status==='gepland'&&!ed.channels[x].saved)ed.channels[x].status='concept'}
@@ -520,7 +549,10 @@ $('#e-del').onclick=async()=>{const p=posts.get(ed.id);if(!p)return;
 $('#tundo').onclick=()=>{if(undoFn)undoFn();undoFn=null;$('#toast').hidden=true};
 $('#kanalen').onclick=async e=>{const b=e.target.closest('[data-connect]');if(!b)return;b.disabled=true;
  const {data,error}=await sb.functions.invoke('connect',{body:{provider:b.dataset.connect}});
- b.disabled=false;if(error||!data?.url){toast('Koppelen lukt niet: '+(data?.error||error?.message||'onbekende fout'));return}
+ b.disabled=false;
+ if(!error&&data?.linked){toast('Gekoppeld: '+data.linked);loadAccounts();return}
+ if(error&&!data){let m='';try{m=(await error.context.json()).error}catch(x){}if(m){toast('Koppelen lukt niet: '+m);return}}
+ if(error||!data?.url){toast('Koppelen lukt niet: '+(data?.error||error?.message||'onbekende fout'));return}
  location.href=data.url};
 $('#teamform').onsubmit=async e=>{e.preventDefault();const email=$('#t-email').value.trim().toLowerCase();
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){$('#t-msg').textContent='Vul een geldig e-mailadres in.';return}

@@ -20,7 +20,7 @@ export function admin(): SupabaseClient {
 export const publicMediaUrl = (path: string) =>
   `${SUPABASE_URL}/storage/v1/object/public/media/${path.split("/").map(encodeURIComponent).join("/")}`;
 
-export type Channel = "facebook" | "instagram" | "tiktok" | "youtube";
+export type Channel = "facebook" | "instagram" | "tiktok" | "youtube" | "website";
 
 export interface Account {
   channel: Channel;
@@ -63,7 +63,7 @@ export async function readJson(res: Response) {
   let data: any;
   try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
   if (!res.ok || data?.error?.message && data?.error?.code !== "ok") {
-    const msg = data?.error?.message || data?.error_description || data?.error || text || res.statusText;
+    const msg = data?.error?.message || data?.error_description || data?.message || data?.error || text || res.statusText;
     throw new Error(`${res.status} ${typeof msg === "string" ? msg : JSON.stringify(msg)}`.slice(0, 500));
   }
   return data;

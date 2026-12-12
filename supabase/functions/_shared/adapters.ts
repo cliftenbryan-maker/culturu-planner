@@ -264,4 +264,66 @@ const youtube: Adapter = async (sb, job) => {
   return { done: true, remoteId: up.id, remoteUrl: `https://www.youtube.com/watch?v=${up.id}` };
 };
 
-export const adapters: Record<Channel, Adapter> = { facebook, instagram, tiktok, youtube };
+// ------------------------------------------------------------------ Website (WordPress, culturu.com)
+// Inloggen met een WordPress-applicatiewachtwoord (secrets WP_USER en WP_APP_PASSWORD).
+export function wpConfig() {
+  const base = env("WP_URL", "https://www.culturu.com").replace(/\/+$/, "");
+  const raw = `${env("WP_USER")}:${env("WP_APP_PASSWORD").replace(/\s+/g, "")}`;
+  const auth = "Basic " + btoa(String.fromCharCode(...new TextEncoder().encode(raw)));
+  return { base, api: `${base}/wp-json/wp/v2`, auth };
+}
+
+/** Controleert de inlog; geeft de naam van de WordPress-gebruiker terug. */
+export async function wpCheck() {
+  const { api, auth, base } = wpConfig();
+  const me = await getJson(`${api}/users/me?context=edit&_fields=id,name,capabilities`, { Authorization: auth });
+  if (me.capabilities && !me.capabilities.publish_posts) throw new Error(`WordPress-gebruiker ${me.name} mag geen berichten publiceren`);
+  return { id: String(me.id), name: `${me.name} op ${new URL(base).host}` };
+}
+
+export async function wpCategories() {
+  const { api, auth } = wpConfig();
+  const list = await getJson(`${api}/categories?per_page=100&orderby=name&_fields=id,name,parent`, { Authorization: auth });
+  return (list as any[]).map((c) => ({ id: c.id, name: String(c.name).replace(/&amp;/g, "&") }));
+}
+
+const escHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+const textToHtml = (t: string) =>
+  t.trim().split(/\n\s*\n/).map((p) => `<p>${escHtml(p.trim()).replace(/\n/g, "<br>")}</p>`).join("\n");
+
+const website: Adapter = async (_sb, job) => {
+  const { api, auth } = wpConfig();
+  const o = job.target.options ?? {};
+  const title = String(o.title ?? "").trim() || job.post.title;
+  if (!title) throw new Error("Website: vul een artikeltitel in");
+
+  const uploaded: { id: number; url: string; type: string }[] = [];
+  for (const m of job.post.media) {
+    const { bytes, mime } = await downloadMedia(m.path);
+    const name = (m.name || m.path.split("/").pop() || "bestand").replace(/[^\w.\-]+/g, "_");
+    const r = await readJson(await fetch(`${api}/media`, {
+      method: "POST",
+      headers: { Authorization: auth, "Content-Type": mime, "Content-Disposition": `attachment; filename="${name}"` },
+      body: bytes,
+    }));
+    uploaded.push({ id: r.id, url: r.source_url, type: m.type });
+  }
+  const featured = uploaded.find((u) => u.type === "image");
+  const extra = uploaded.filter((u) => u !== featured).map((u) => u.type === "video"
+    ? `<figure class="wp-block-video"><video controls src="${escHtml(u.url)}"></video></figure>`
+    : `<figure class="wp-block-image"><img src="${escHtml(u.url)}" alt=""/></figure>`);
+
+  const body: Record<string, unknown> = {
+    title, content: [textToHtml(job.text), ...extra].join("\n"),
+    status: o.status === "draft" ? "draft" : "publish",
+  };
+  if (featured) body.featured_media = featured.id;
+  if (o.category) body.categories = [Number(o.category)];
+  if (String(o.excerpt ?? "").trim()) body.excerpt = String(o.excerpt).trim();
+  const r = await readJson(await fetch(`${api}/posts`, {
+    method: "POST", headers: { Authorization: auth, "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }));
+  return { done: true, remoteId: String(r.id), remoteUrl: r.link };
+};
+
+export const adapters: Record<Channel, Adapter> = { facebook, instagram, tiktok, youtube, website };
