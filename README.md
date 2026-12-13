@@ -24,7 +24,7 @@ Dashboard (web/)  ──►  Supabase
 - Supabase-project: **culturu-planner** (`qnmxfymikxwlpwcyfihz`, Frankfurt)
 - Database, opslag, functies en planner (elke minuut) zijn al geïnstalleerd.
 - `web/config.js` is al ingevuld.
-- Nog te doen: beheerder toevoegen, dashboard online zetten, secrets voor de platforms invullen.
+- Dashboard: https://culturu-planner.cliftenbryan.workers.dev (Cloudflare Workers, statische bestanden uit `web/` via `wrangler.jsonc`; elke push naar `main` zet het online). Netlify is niet meer in gebruik (gratis deploylimiet).
 
 ## Mappen
 
@@ -100,8 +100,8 @@ De planner wordt door de migratie `20261211000100_cron_planner.sql` ingesteld. H
 
 1. Vul `web/config.js` in met je **Project URL** en de **anon** of **publishable** sleutel (Project Settings > API). Die sleutel mag openbaar zijn.
 2. Zet de map `web/` online bij een gratis statische host, bijvoorbeeld:
-   - **Netlify:** sleep de map `web` naar [app.netlify.com/drop](https://app.netlify.com/drop)
-   - **Cloudflare Pages** of **Vercel:** koppel deze repository en stel `web` in als map
+   - **Cloudflare** (aanbevolen, gratis zonder deploylimiet): Workers & Pages > Create application > From Git repository. `wrangler.jsonc` regelt de rest.
+   - **Netlify** kan ook, maar het gratis plan staat maar ca. 20 deploys per maand toe.
 3. Vul het adres in bij stap 2 (Site URL) en bij `DASHBOARD_URL`.
 
 Op je telefoon kun je het dashboard via "Zet op beginscherm" als app gebruiken.
